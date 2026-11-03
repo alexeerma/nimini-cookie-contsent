@@ -1,0 +1,565 @@
+/**
+ * Nimini Cookie Consent — front-end styles.
+ *
+ * Every rule is scoped under #ncc-root. The ID gives our rules higher
+ * specificity than class-based theme / page-builder rules (e.g. Elementor kit
+ * selectors like `.elementor-kit-5 button` or `.elementor-kit-5 h2`), so global
+ * kit colours, fonts and button styles cannot override the consent UI.
+ * Properties those systems commonly set are reset explicitly below, including
+ * :hover / :focus / :active / :visited states. Colour, background, border-colour
+ * and shadow declarations are also !important, so kit / Site Settings custom CSS
+ * that itself uses !important cannot override them either. Safe because every
+ * rule is scoped to the plugin's own #ncc-root markup.
+ * Colours come from CSS variables injected by the plugin (--ncc-*).
+ */
+
+/*
+ * The HTML `hidden` attribute must always win over our `display` rules below,
+ * otherwise JS could never hide the banner / modal / badge.
+ */
+#ncc-root[hidden],
+#ncc-root .ncc-banner[hidden],
+#ncc-root .ncc-modal[hidden],
+#ncc-root .ncc-revisit[hidden] {
+	display: none !important;
+}
+
+#ncc-root {
+	--ncc-radius: 12px;
+	--ncc-shadow: 0 10px 40px rgba( 0, 0, 0, 0.18 );
+	--ncc-gap: 12px;
+	font-family: inherit;
+	line-height: 1.5;
+	text-align: left;
+}
+
+#ncc-root *,
+#ncc-root *::before,
+#ncc-root *::after {
+	box-sizing: border-box;
+}
+
+/* ---------- Neutralise inherited theme / kit element styles ---------- */
+
+#ncc-root h2,
+#ncc-root p,
+#ncc-root label,
+#ncc-root span {
+	font-family: inherit;
+	letter-spacing: normal;
+	text-transform: none;
+	text-shadow: none;
+	color: inherit !important;
+}
+
+#ncc-root h2 {
+	line-height: 1.3;
+	padding: 0;
+	border: 0;
+	background: none !important;
+}
+
+/* ---------- Banner ---------- */
+
+#ncc-root .ncc-banner {
+	position: fixed;
+	z-index: 999999;
+	background: var( --ncc-bg, #fff ) !important;
+	color: var( --ncc-text, #1a1a1a ) !important;
+	box-shadow: var( --ncc-shadow ) !important;
+	border-radius: var( --ncc-radius );
+	padding: 20px;
+	display: flex;
+	flex-direction: column;
+	gap: var( --ncc-gap );
+}
+
+#ncc-root .ncc-banner__title {
+	margin: 0 0 4px;
+	font-size: 1.1rem;
+	font-weight: 700;
+	color: var( --ncc-text, #1a1a1a ) !important;
+}
+
+#ncc-root .ncc-banner__message {
+	margin: 0;
+	font-size: 0.92rem;
+	color: var( --ncc-text, #1a1a1a ) !important;
+}
+
+#ncc-root .ncc-banner__message a,
+#ncc-root .ncc-banner__message a:visited,
+#ncc-root .ncc-policy-link,
+#ncc-root .ncc-policy-link:visited {
+	color: var( --ncc-accent, #2563eb ) !important;
+	text-decoration: underline;
+	background: none !important;
+	border: 0;
+	box-shadow: none !important;
+	font-weight: inherit;
+}
+
+#ncc-root .ncc-banner__message a:hover,
+#ncc-root .ncc-banner__message a:focus,
+#ncc-root .ncc-policy-link:hover,
+#ncc-root .ncc-policy-link:focus {
+	color: var( --ncc-accent, #2563eb ) !important;
+	text-decoration: none;
+}
+
+#ncc-root .ncc-policy-links {
+	display: inline-block;
+	margin-top: 4px;
+}
+
+#ncc-root .ncc-banner__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+/* Positions */
+#ncc-root .ncc-pos-bottom {
+	left: 20px;
+	right: 20px;
+	bottom: 20px;
+}
+
+#ncc-root .ncc-pos-top {
+	left: 20px;
+	right: 20px;
+	top: 20px;
+}
+
+#ncc-root .ncc-pos-bottom-left {
+	left: 20px;
+	bottom: 20px;
+	max-width: 420px;
+}
+
+#ncc-root .ncc-pos-bottom-right {
+	right: 20px;
+	bottom: 20px;
+	max-width: 420px;
+}
+
+/* Centered floating box, vertically and horizontally in the viewport. */
+#ncc-root .ncc-pos-center {
+	left: 50%;
+	top: 50%;
+	transform: translate( -50%, -50% );
+	width: calc( 100% - 40px );
+	max-width: 480px;
+}
+
+/* Bar layout stretches full width and lays out horizontally on wide screens. */
+#ncc-root .ncc-layout-bar.ncc-pos-bottom,
+#ncc-root .ncc-layout-bar.ncc-pos-top {
+	left: 0;
+	right: 0;
+	border-radius: 0;
+}
+
+@media ( min-width: 782px ) {
+	#ncc-root .ncc-layout-bar {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	#ncc-root .ncc-layout-bar .ncc-banner__actions {
+		flex-shrink: 0;
+	}
+
+	#ncc-root .ncc-layout-box.ncc-pos-bottom,
+	#ncc-root .ncc-layout-box.ncc-pos-top {
+		max-width: 640px;
+		margin: 0 auto;
+	}
+}
+
+/* ---------- Buttons ---------- */
+
+#ncc-root .ncc-btn {
+	appearance: none;
+	-webkit-appearance: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	margin: 0;
+	border: 1px solid transparent;
+	border-radius: 8px;
+	padding: 10px 16px;
+	font-family: inherit;
+	font-size: 0.9rem;
+	font-weight: 600;
+	font-style: normal;
+	line-height: 1.2;
+	letter-spacing: normal;
+	text-transform: none;
+	text-decoration: none;
+	text-shadow: none;
+	box-shadow: none !important;
+	min-height: 0;
+	width: auto;
+	cursor: pointer;
+	transition: opacity 0.15s ease;
+}
+
+#ncc-root .ncc-btn:focus-visible {
+	outline: 2px solid var( --ncc-accent, #2563eb );
+	outline-offset: 2px;
+}
+
+#ncc-root .ncc-btn--primary,
+#ncc-root .ncc-btn--primary:hover,
+#ncc-root .ncc-btn--primary:focus,
+#ncc-root .ncc-btn--primary:active {
+	background: var( --ncc-accent, #2563eb ) !important;
+	color: var( --ncc-accent-text, #fff ) !important;
+	border-color: var( --ncc-accent, #2563eb ) !important;
+	box-shadow: none !important;
+	text-decoration: none;
+}
+
+#ncc-root .ncc-btn--primary:hover {
+	opacity: 0.9;
+}
+
+#ncc-root .ncc-btn--ghost,
+#ncc-root .ncc-btn--ghost:hover,
+#ncc-root .ncc-btn--ghost:focus,
+#ncc-root .ncc-btn--ghost:active {
+	background: transparent !important;
+	color: var( --ncc-text, #1a1a1a ) !important;
+	border-color: var( --ncc-text, #1a1a1a ) !important;
+	box-shadow: none !important;
+	text-decoration: none;
+}
+
+#ncc-root .ncc-btn--ghost {
+	opacity: 0.85;
+}
+
+#ncc-root .ncc-btn--ghost:hover {
+	opacity: 1;
+}
+
+/* ---------- Modal ---------- */
+
+#ncc-root .ncc-modal {
+	position: fixed;
+	inset: 0;
+	z-index: 1000000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 20px;
+}
+
+#ncc-root .ncc-modal__overlay {
+	position: absolute;
+	inset: 0;
+	background: rgba( 0, 0, 0, 0.5 ) !important;
+}
+
+#ncc-root .ncc-modal__dialog {
+	position: relative;
+	background: var( --ncc-bg, #fff ) !important;
+	color: var( --ncc-text, #1a1a1a ) !important;
+	border-radius: var( --ncc-radius );
+	box-shadow: var( --ncc-shadow ) !important;
+	width: 100%;
+	max-width: 520px;
+	max-height: 85vh;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+#ncc-root .ncc-modal__header,
+#ncc-root .ncc-modal__footer {
+	padding: 16px 20px;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+#ncc-root .ncc-modal__header {
+	justify-content: space-between;
+	border-bottom: 1px solid rgba( 128, 128, 128, 0.25 );
+}
+
+#ncc-root .ncc-modal__title {
+	margin: 0;
+	font-size: 1.1rem;
+	font-weight: 700;
+	color: var( --ncc-text, #1a1a1a ) !important;
+}
+
+#ncc-root .ncc-modal__close,
+#ncc-root .ncc-modal__close:hover,
+#ncc-root .ncc-modal__close:focus,
+#ncc-root .ncc-modal__close:active {
+	appearance: none;
+	-webkit-appearance: none;
+	background: none !important;
+	border: none;
+	box-shadow: none !important;
+	color: var( --ncc-text, #1a1a1a ) !important;
+	font-family: inherit;
+	font-size: 1.6rem;
+	font-weight: 400;
+	line-height: 1;
+	letter-spacing: normal;
+	text-transform: none;
+	padding: 0 4px;
+	margin: 0;
+	min-height: 0;
+	width: auto;
+	cursor: pointer;
+}
+
+#ncc-root .ncc-modal__content {
+	padding: 8px 20px;
+	overflow-y: auto;
+}
+
+#ncc-root .ncc-modal__footer {
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	border-top: 1px solid rgba( 128, 128, 128, 0.25 );
+}
+
+/* ---------- Category rows ---------- */
+
+#ncc-root .ncc-cat {
+	padding: 14px 0;
+	border-bottom: 1px solid rgba( 128, 128, 128, 0.18 );
+}
+
+#ncc-root .ncc-cat:last-child {
+	border-bottom: none;
+}
+
+#ncc-root .ncc-cat__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+#ncc-root .ncc-cat__label {
+	margin: 0;
+	font-weight: 600;
+	font-size: 0.95rem;
+	color: var( --ncc-text, #1a1a1a ) !important;
+}
+
+#ncc-root .ncc-cat__desc {
+	margin: 6px 0 0;
+	font-size: 0.85rem;
+	opacity: 0.8;
+	color: var( --ncc-text, #1a1a1a ) !important;
+}
+
+/* Toggle switch */
+#ncc-root .ncc-switch {
+	position: relative;
+	flex-shrink: 0;
+	width: 44px;
+	height: 24px;
+}
+
+#ncc-root .ncc-switch__input {
+	position: absolute;
+	opacity: 0;
+	width: 44px;
+	height: 24px;
+	margin: 0;
+	cursor: pointer;
+}
+
+#ncc-root .ncc-switch__track {
+	position: absolute;
+	inset: 0;
+	background: #b6b6b6 !important;
+	border-radius: 999px;
+	transition: background 0.15s ease;
+	pointer-events: none;
+}
+
+#ncc-root .ncc-switch__track::after {
+	content: '';
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	width: 20px;
+	height: 20px;
+	background: #fff !important;
+	border-radius: 50%;
+	transition: transform 0.15s ease;
+}
+
+#ncc-root .ncc-switch__input:checked + .ncc-switch__track {
+	background: var( --ncc-accent, #2563eb ) !important;
+}
+
+#ncc-root .ncc-switch__input:checked + .ncc-switch__track::after {
+	transform: translateX( 20px );
+}
+
+#ncc-root .ncc-switch__input:disabled {
+	cursor: not-allowed;
+}
+
+#ncc-root .ncc-switch__input:disabled + .ncc-switch__track {
+	opacity: 0.6;
+}
+
+#ncc-root .ncc-switch__input:focus-visible + .ncc-switch__track {
+	outline: 2px solid var( --ncc-accent, #2563eb );
+	outline-offset: 2px;
+}
+
+/* ---------- Revisit button ---------- */
+
+#ncc-root .ncc-revisit,
+#ncc-root .ncc-revisit:focus,
+#ncc-root .ncc-revisit:active {
+	appearance: none;
+	-webkit-appearance: none;
+	position: fixed;
+	bottom: 20px;
+	z-index: 999998;
+	width: 52px;
+	height: 52px;
+	min-height: 0;
+	margin: 0;
+	border-radius: 50%;
+	border: none;
+	padding: 0;
+	background: var( --ncc-bg, #fff ) !important;
+	color: var( --ncc-accent, #2563eb ) !important;
+	cursor: pointer;
+	box-shadow: 0 6px 20px rgba( 0, 0, 0, 0.22 ) !important;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+#ncc-root .ncc-revisit--left {
+	left: 20px;
+}
+
+#ncc-root .ncc-revisit--right {
+	right: 20px;
+}
+
+#ncc-root .ncc-revisit:hover {
+	background: var( --ncc-bg, #fff ) !important;
+	color: var( --ncc-accent, #2563eb ) !important;
+	border: none;
+	transform: scale( 1.08 );
+	box-shadow: 0 8px 26px rgba( 0, 0, 0, 0.28 ) !important;
+}
+
+#ncc-root .ncc-revisit__icon {
+	width: 26px;
+	height: 26px;
+	display: block;
+}
+
+#ncc-root .ncc-revisit:focus-visible {
+	outline: 2px solid var( --ncc-accent, #2563eb );
+	outline-offset: 2px;
+}
+
+/* Dark theme colours are resolved in PHP (NCC_Frontend::inline_css_vars) so the
+   admin's own Background/Text picks are never overridden here. */
+
+/* ---------- Mobile ---------- */
+
+@media ( max-width: 600px ) {
+	#ncc-root .ncc-banner {
+		padding: 16px;
+	}
+
+	#ncc-root .ncc-pos-bottom,
+	#ncc-root .ncc-pos-top,
+	#ncc-root .ncc-pos-bottom-left,
+	#ncc-root .ncc-pos-bottom-right {
+		left: 12px;
+		right: 12px;
+		max-width: none;
+	}
+
+	#ncc-root .ncc-pos-bottom,
+	#ncc-root .ncc-pos-bottom-left,
+	#ncc-root .ncc-pos-bottom-right {
+		bottom: 12px;
+	}
+
+	#ncc-root .ncc-pos-top {
+		top: 12px;
+	}
+
+	/* Centered box becomes a near-full-width card. */
+	#ncc-root .ncc-pos-center {
+		width: calc( 100% - 24px );
+	}
+
+	/* Stack the action buttons full width for easy tapping. */
+	#ncc-root .ncc-banner__actions {
+		flex-direction: column;
+	}
+
+	#ncc-root .ncc-banner__actions .ncc-btn {
+		width: 100%;
+	}
+
+	/* Modal fills the screen with small gutters. */
+	#ncc-root .ncc-modal {
+		padding: 12px;
+	}
+
+	#ncc-root .ncc-modal__dialog {
+		max-width: none;
+		max-height: 92vh;
+	}
+
+	#ncc-root .ncc-modal__footer {
+		flex-direction: column-reverse;
+	}
+
+	#ncc-root .ncc-modal__footer .ncc-btn {
+		width: 100%;
+	}
+
+	/* Badge sits tighter to the corner on phones. */
+	#ncc-root .ncc-revisit,
+	#ncc-root .ncc-revisit:hover {
+		width: 46px;
+		height: 46px;
+		bottom: 14px;
+	}
+
+	#ncc-root .ncc-revisit--left {
+		left: 14px;
+	}
+
+	#ncc-root .ncc-revisit--right {
+		right: 14px;
+	}
+}
+
+/* Respect reduced motion */
+@media ( prefers-reduced-motion: reduce ) {
+	#ncc-root .ncc-btn,
+	#ncc-root .ncc-revisit,
+	#ncc-root .ncc-switch__track,
+	#ncc-root .ncc-switch__track::after {
+		transition: none;
+	}
+}

@@ -1,0 +1,39 @@
+/* Nimini Cookie Consent — admin styles. */
+
+.ncc-admin .form-table th {
+	width: 260px;
+}
+
+.ncc-admin .ncc-code,
+.ncc-admin pre.ncc-code {
+	background: #1f2430;
+	color: #e6edf3;
+	padding: 14px 16px;
+	border-radius: 8px;
+	overflow-x: auto;
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+.ncc-admin .ncc-log-url {
+	max-width: 280px;
+	overflow-wrap: anywhere;
+}
+
+.ncc-preset-form {
+	margin: 16px 0;
+	padding: 12px 16px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.ncc-admin h2.title {
+	margin-top: 28px;
+	padding-top: 16px;
+	border-top: 1px solid #dcdcde;
+}

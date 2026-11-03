@@ -1,0 +1,365 @@
+/**
+ * Nimini Cookie Consent — front-end runtime.
+ * No dependencies. Consent is stored in a first-party cookie; the banner's
+ * visibility is decided client-side so it works behind full-page caching.
+ */
+( function () {
+	'use strict';
+
+	var cfg = window.nccConfig || {};
+	var CATS = Array.isArray( cfg.categories ) ? cfg.categories : [ 'necessary' ];
+	var COOKIE = cfg.cookieName || 'ncc_consent';
+
+	var root, banner, modal, revisit;
+	var lastFocus = null;
+
+	/* ---------- cookie helpers ---------- */
+
+	function setCookie( name, value, days ) {
+		var expires = '';
+		if ( days ) {
+			var d = new Date();
+			d.setTime( d.getTime() + days * 864e5 );
+			expires = '; expires=' + d.toUTCString();
+		}
+		var secure = 'https:' === location.protocol ? '; Secure' : '';
+		document.cookie =
+			name + '=' + encodeURIComponent( value ) +
+			expires + '; path=/; SameSite=Lax' + secure;
+	}
+
+	function getCookie( name ) {
+		var match = document.cookie.match(
+			new RegExp( '(?:^|; )' + name.replace( /([.$?*|{}()[\]\\/+^])/g, '\\$1' ) + '=([^;]*)' )
+		);
+		return match ? decodeURIComponent( match[ 1 ] ) : null;
+	}
+
+	/* ---------- consent state ---------- */
+
+	function readConsent() {
+		var raw = getCookie( COOKIE );
+		if ( ! raw ) {
+			return null;
+		}
+		var data;
+		try {
+			data = JSON.parse( raw );
+		} catch ( e ) {
+			return null;
+		}
+		if ( ! data || typeof data !== 'object' ) {
+			return null;
+		}
+		// Re-prompt if the site's consent version changed.
+		if ( parseInt( data.v, 10 ) !== parseInt( cfg.version, 10 ) ) {
+			return null;
+		}
+		return data;
+	}
+
+	function uuid() {
+		if ( window.crypto && crypto.randomUUID ) {
+			return crypto.randomUUID();
+		}
+		return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace( /[xy]/g, function ( c ) {
+			var r = ( Math.random() * 16 ) | 0;
+			var v = c === 'x' ? r : ( r & 0x3 ) | 0x8;
+			return v.toString( 16 );
+		} );
+	}
+
+	function buildConsent( granted, action, existingId ) {
+		var categories = { necessary: true };
+		CATS.forEach( function ( cat ) {
+			if ( cat === 'necessary' ) {
+				return;
+			}
+			categories[ cat ] = !! granted[ cat ];
+		} );
+		return {
+			v: parseInt( cfg.version, 10 ) || 1,
+			id: existingId || uuid(),
+			t: Date.now(),
+			categories: categories,
+			action: action
+		};
+	}
+
+	function persist( consent ) {
+		setCookie( COOKIE, JSON.stringify( consent ), parseInt( cfg.expiryDays, 10 ) || 180 );
+	}
+
+	/* ---------- applying consent ---------- */
+
+	function grantedCategories( consent ) {
+		var out = [ 'necessary' ];
+		Object.keys( consent.categories || {} ).forEach( function ( key ) {
+			if ( consent.categories[ key ] && out.indexOf( key ) === -1 ) {
+				out.push( key );
+			}
+		} );
+		return out;
+	}
+
+	function unblockScripts( granted ) {
+		var nodes = document.querySelectorAll(
+			'script[type="text/plain"][data-ncc-category]'
+		);
+		nodes.forEach( function ( node ) {
+			if ( node.getAttribute( 'data-ncc-activated' ) === '1' ) {
+				return;
+			}
+			var cat = node.getAttribute( 'data-ncc-category' );
+			if ( granted.indexOf( cat ) === -1 ) {
+				return;
+			}
+			var s = document.createElement( 'script' );
+			for ( var i = 0; i < node.attributes.length; i++ ) {
+				var attr = node.attributes[ i ];
+				if ( attr.name === 'type' || attr.name === 'data-ncc-category' ) {
+					continue;
+				}
+				s.setAttribute( attr.name, attr.value );
+			}
+			s.type = 'text/javascript';
+			if ( ! node.src ) {
+				s.textContent = node.textContent;
+			}
+			node.setAttribute( 'data-ncc-activated', '1' );
+			node.parentNode.insertBefore( s, node.nextSibling );
+		} );
+	}
+
+	function updateConsentMode( consent ) {
+		if ( ! cfg.consentMode || typeof window.gtag !== 'function' ) {
+			return;
+		}
+		var c = consent.categories || {};
+		window.gtag( 'consent', 'update', {
+			ad_storage: c.marketing ? 'granted' : 'denied',
+			ad_user_data: c.marketing ? 'granted' : 'denied',
+			ad_personalization: c.marketing ? 'granted' : 'denied',
+			analytics_storage: c.analytics ? 'granted' : 'denied',
+			functionality_storage: c.functional ? 'granted' : 'denied',
+			personalization_storage: c.functional ? 'granted' : 'denied',
+			security_storage: 'granted'
+		} );
+	}
+
+	function emitEvent( consent ) {
+		try {
+			document.dispatchEvent(
+				new CustomEvent( 'ncc:consent', { detail: consent } )
+			);
+		} catch ( e ) {}
+	}
+
+	function logConsent( consent ) {
+		if ( ! cfg.log || ! cfg.restUrl ) {
+			return;
+		}
+		var granted = grantedCategories( consent ).join( ',' );
+		var payload = JSON.stringify( {
+			consent_id: consent.id,
+			action: consent.action,
+			categories: granted,
+			version: consent.v
+		} );
+		try {
+			fetch( cfg.restUrl, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: payload,
+				keepalive: true,
+				credentials: 'omit'
+			} ).catch( function () {} );
+		} catch ( e ) {}
+	}
+
+	function applyConsent( consent ) {
+		unblockScripts( grantedCategories( consent ) );
+		updateConsentMode( consent );
+		emitEvent( consent );
+	}
+
+	/* ---------- UI ---------- */
+
+	function showBanner() {
+		if ( ! banner ) {
+			return;
+		}
+		root.hidden = false;
+		banner.hidden = false;
+		if ( revisit ) {
+			revisit.hidden = true;
+		}
+	}
+
+	function hideBanner() {
+		if ( banner ) {
+			banner.hidden = true;
+		}
+		if ( revisit ) {
+			revisit.hidden = false;
+		}
+	}
+
+	function openModal( consent ) {
+		if ( ! modal ) {
+			return;
+		}
+		lastFocus = document.activeElement;
+		root.hidden = false;
+		modal.hidden = false;
+		// Reflect current state into the toggles.
+		var current = consent || readConsent();
+		var cats = current ? current.categories : {};
+		modal.querySelectorAll( 'input[data-ncc-category]' ).forEach( function ( input ) {
+			var cat = input.getAttribute( 'data-ncc-category' );
+			if ( cat === 'necessary' ) {
+				input.checked = true;
+				return;
+			}
+			input.checked = current ? !! cats[ cat ] : false;
+		} );
+		var firstFocusable = modal.querySelector(
+			'button, input:not([disabled])'
+		);
+		if ( firstFocusable ) {
+			firstFocusable.focus();
+		}
+		document.addEventListener( 'keydown', onModalKeydown );
+	}
+
+	function closeModal() {
+		if ( ! modal ) {
+			return;
+		}
+		modal.hidden = true;
+		document.removeEventListener( 'keydown', onModalKeydown );
+		if ( banner && ! readConsent() ) {
+			banner.hidden = false;
+		}
+		if ( lastFocus && typeof lastFocus.focus === 'function' ) {
+			lastFocus.focus();
+		}
+	}
+
+	function onModalKeydown( e ) {
+		if ( e.key === 'Escape' ) {
+			closeModal();
+			return;
+		}
+		if ( e.key !== 'Tab' ) {
+			return;
+		}
+		var focusables = modal.querySelectorAll(
+			'button, input:not([disabled]), a[href]'
+		);
+		if ( ! focusables.length ) {
+			return;
+		}
+		var first = focusables[ 0 ];
+		var last = focusables[ focusables.length - 1 ];
+		if ( e.shiftKey && document.activeElement === first ) {
+			e.preventDefault();
+			last.focus();
+		} else if ( ! e.shiftKey && document.activeElement === last ) {
+			e.preventDefault();
+			first.focus();
+		}
+	}
+
+	/* ---------- actions ---------- */
+
+	function finalize( consent ) {
+		persist( consent );
+		applyConsent( consent );
+		logConsent( consent );
+		hideBanner();
+		if ( modal ) {
+			modal.hidden = true;
+		}
+		document.removeEventListener( 'keydown', onModalKeydown );
+	}
+
+	function acceptAll() {
+		var granted = {};
+		CATS.forEach( function ( c ) {
+			granted[ c ] = true;
+		} );
+		finalize( buildConsent( granted, 'accept_all', existingId() ) );
+	}
+
+	function rejectAll() {
+		finalize( buildConsent( {}, 'reject_all', existingId() ) );
+	}
+
+	function savePreferences() {
+		var granted = {};
+		modal.querySelectorAll( 'input[data-ncc-category]' ).forEach( function ( input ) {
+			granted[ input.getAttribute( 'data-ncc-category' ) ] = input.checked;
+		} );
+		finalize( buildConsent( granted, 'save', existingId() ) );
+	}
+
+	function existingId() {
+		var c = readConsent();
+		return c && c.id ? c.id : null;
+	}
+
+	function onClick( e ) {
+		var el = e.target.closest( '[data-ncc-action]' );
+		if ( ! el ) {
+			return;
+		}
+		var action = el.getAttribute( 'data-ncc-action' );
+		switch ( action ) {
+			case 'accept':
+				acceptAll();
+				break;
+			case 'reject':
+				rejectAll();
+				break;
+			case 'preferences':
+				openModal();
+				break;
+			case 'save':
+				savePreferences();
+				break;
+			case 'close-modal':
+				closeModal();
+				break;
+		}
+	}
+
+	/* ---------- init ---------- */
+
+	function init() {
+		root = document.getElementById( 'ncc-root' );
+		if ( ! root ) {
+			return;
+		}
+		banner = document.getElementById( 'ncc-banner' );
+		modal = document.getElementById( 'ncc-modal' );
+		revisit = document.getElementById( 'ncc-revisit' );
+
+		root.addEventListener( 'click', onClick );
+
+		var consent = readConsent();
+		if ( consent ) {
+			root.hidden = false;
+			applyConsent( consent );
+			hideBanner();
+		} else {
+			showBanner();
+		}
+	}
+
+	if ( document.readyState === 'loading' ) {
+		document.addEventListener( 'DOMContentLoaded', init );
+	} else {
+		init();
+	}
+} )();
