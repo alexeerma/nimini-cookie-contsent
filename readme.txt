@@ -4,7 +4,7 @@ Tags: cookie, consent, gdpr, ccpa, cookie banner, consent mode, privacy
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.5.4
+Stable tag: 1.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -36,6 +36,13 @@ Valid categories: `functional`, `analytics`, `marketing`.
 Developers can listen for the `ncc:consent` DOM event to react to consent changes.
 
 == Changelog ==
+
+= 1.6.0 =
+* Fixed the WordPress 6.7+ notice "Translation loading for the nimini-cookie-consent domain was triggered too early": the plugin now boots on init.
+* Google Consent Mode: a returning visitor's stored choice is applied in <head> before any Google tag runs; consent defaults print first in wp_head; ads_data_redaction enabled.
+* GTM: dataLayer event "ncc_consent_update" with the chosen categories.
+* WP Consent API support (Site Kit, WooCommerce and other plugins that read consent).
+* Consent log: on by default for new installs, CSV export for proof of consent, rate limit raised for sites behind a proxy.
 
 = 1.5.1 =
 * Compatibility pass for current PHP (7.4–8.4) and WordPress; added a version-gated consent-log schema upgrade that runs on plugin update.

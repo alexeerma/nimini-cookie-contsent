@@ -151,6 +151,27 @@ class NCC_Consent_Log {
 	}
 
 	/**
+	 * Fetch a batch of records in ascending id order, for streaming exports.
+	 *
+	 * @param int $after_id Return rows with id greater than this.
+	 * @param int $limit    Batch size.
+	 * @return array
+	 */
+	public static function batch_after( $after_id, $limit = 1000 ) {
+		global $wpdb;
+
+		$table = self::table();
+
+		return $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$wpdb->prepare(
+				"SELECT * FROM {$table} WHERE id > %d ORDER BY id ASC LIMIT %d",
+				absint( $after_id ),
+				min( 5000, max( 1, absint( $limit ) ) )
+			)
+		);
+	}
+
+	/**
 	 * Total number of stored records.
 	 *
 	 * @return int

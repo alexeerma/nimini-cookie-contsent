@@ -88,8 +88,10 @@ class NCC_Rest {
 		$ip  = self::client_ip();
 		$key = 'ncc_rl_' . md5( $ip );
 
+		// Generous limit: behind a reverse proxy many visitors can share one
+		// REMOTE_ADDR, and a too-tight limit would silently drop real consents.
 		$hits = (int) get_transient( $key );
-		if ( $hits >= 20 ) {
+		if ( $hits >= 120 ) {
 			return new WP_Error(
 				'ncc_rate_limited',
 				__( 'Too many requests.', 'nimini-cookie-consent' ),

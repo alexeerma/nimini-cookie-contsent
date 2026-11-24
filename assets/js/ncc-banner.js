@@ -177,9 +177,59 @@
 		} catch ( e ) {}
 	}
 
+	/**
+	 * GTM: a dataLayer event carrying the choice, usable as a trigger
+	 * ("Custom Event" = ncc_consent_update) and as data layer variables.
+	 */
+	function pushDataLayerEvent( consent ) {
+		var c = consent.categories || {};
+		window.dataLayer = window.dataLayer || [];
+		window.dataLayer.push( {
+			event: 'ncc_consent_update',
+			ncc_action: consent.action || '',
+			ncc_consent: {
+				necessary: true,
+				functional: !! c.functional,
+				analytics: !! c.analytics,
+				marketing: !! c.marketing
+			}
+		} );
+	}
+
+	/**
+	 * WP Consent API (https://wordpress.org/plugins/wp-consent-api/): plugins such
+	 * as Site Kit and WooCommerce read consent from it. Our "functional" category
+	 * maps to its "preferences"; its "functional" means strictly necessary.
+	 */
+	function syncWpConsentApi( consent ) {
+		var c = consent.categories || {};
+		var map = {
+			functional: 'allow',
+			preferences: c.functional ? 'allow' : 'deny',
+			statistics: c.analytics ? 'allow' : 'deny',
+			'statistics-anonymous': c.analytics ? 'allow' : 'deny',
+			marketing: c.marketing ? 'allow' : 'deny'
+		};
+		function send() {
+			if ( typeof window.wp_set_consent !== 'function' ) {
+				return false;
+			}
+			Object.keys( map ).forEach( function ( key ) {
+				window.wp_set_consent( key, map[ key ] );
+			} );
+			return true;
+		}
+		// The API script may load after ours; retry once the page has loaded.
+		if ( ! send() && document.readyState !== 'complete' ) {
+			window.addEventListener( 'load', send, { once: true } );
+		}
+	}
+
 	function applyConsent( consent ) {
 		unblockScripts( grantedCategories( consent ) );
 		updateConsentMode( consent );
+		syncWpConsentApi( consent );
+		pushDataLayerEvent( consent );
 		emitEvent( consent );
 	}
 

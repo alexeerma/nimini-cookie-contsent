@@ -27,6 +27,7 @@ class NCC_Admin {
 		add_action( 'admin_menu', array( $this, 'menu' ) );
 		add_action( 'admin_post_ncc_save_settings', array( $this, 'handle_save' ) );
 		add_action( 'admin_post_ncc_load_preset', array( $this, 'handle_preset' ) );
+		add_action( 'admin_post_ncc_export_log', array( $this, 'handle_export' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'assets' ) );
 		add_filter( 'plugin_action_links_' . NCC_BASENAME, array( $this, 'action_links' ) );
 	}
@@ -149,6 +150,60 @@ class NCC_Admin {
 			)
 		);
 		exit;
+	}
+
+	/**
+	 * Stream the consent log as CSV (proof-of-consent export).
+	 */
+	public function handle_export() {
+		if ( ! current_user_can( self::CAPABILITY ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'nimini-cookie-consent' ), 403 );
+		}
+
+		check_admin_referer( 'ncc_export_log', 'ncc_export_nonce' );
+
+		$filename = 'consent-log-' . gmdate( 'Y-m-d' ) . '.csv';
+
+		nocache_headers();
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="' . $filename . '"' );
+
+		$out = fopen( 'php://output', 'w' );
+		fwrite( $out, "\xEF\xBB\xBF" ); // UTF-8 BOM so Excel reads non-ASCII correctly.
+		fputcsv( $out, array( 'id', 'created_at_utc', 'consent_id', 'action', 'categories', 'consent_version', 'ip_hash', 'user_agent', 'url' ) );
+
+		$after = 0;
+		do {
+			$rows = NCC_Consent_Log::batch_after( $after, 1000 );
+			foreach ( $rows as $row ) {
+				fputcsv(
+					$out,
+					array_map(
+						array( __CLASS__, 'csv_safe' ),
+						array( $row->id, $row->created_at, $row->consent_id, $row->action, $row->categories, $row->consent_version, $row->ip_hash, $row->user_agent, $row->url )
+					)
+				);
+				$after = (int) $row->id;
+			}
+		} while ( count( $rows ) === 1000 );
+
+		fclose( $out );
+		exit;
+	}
+
+	/**
+	 * Neutralise spreadsheet formula injection: user agent and URL come from the
+	 * visitor, so a value starting with = + - @ would otherwise run as a formula.
+	 *
+	 * @param mixed $value Cell value.
+	 * @return string
+	 */
+	public static function csv_safe( $value ) {
+		$value = (string) $value;
+		if ( '' !== $value && in_array( $value[0], array( '=', '+', '-', '@', "\t", "\r" ), true ) ) {
+			$value = "'" . $value;
+		}
+		return $value;
 	}
 
 	/**
@@ -376,6 +431,14 @@ class NCC_Admin {
 				printf( esc_html__( 'Total records: %d', 'nimini-cookie-consent' ), (int) $total );
 				?>
 			</p>
+
+			<?php if ( $total > 0 ) : ?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="ncc_export_log" />
+				<?php wp_nonce_field( 'ncc_export_log', 'ncc_export_nonce' ); ?>
+				<?php submit_button( __( 'Export CSV', 'nimini-cookie-consent' ), 'secondary', 'submit', false ); ?>
+			</form>
+			<?php endif; ?>
 
 			<table class="widefat striped">
 				<thead>

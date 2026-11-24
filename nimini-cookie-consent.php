@@ -3,7 +3,7 @@
  * Plugin Name:       Nimini Cookie Consent
  * Plugin URI:        https://nimini.ee/
  * Description:        GDPR/ePrivacy cookie consent banner with granular categories, prior-consent script blocking, Google Consent Mode v2 and consent logging.
- * Version:           1.5.4
+ * Version:           1.6.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Nimini
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'NCC_VERSION', '1.5.4' );
+define( 'NCC_VERSION', '1.6.0' );
 define( 'NCC_FILE', __FILE__ );
 define( 'NCC_DIR', plugin_dir_path( __FILE__ ) );
 define( 'NCC_URL', plugin_dir_url( __FILE__ ) );
@@ -47,9 +47,11 @@ function ncc_activate() {
 register_activation_hook( __FILE__, 'ncc_activate' );
 
 /**
- * Boot the plugin.
+ * Boot the plugin on `init` (priority 0). Settings defaults are translatable, so
+ * reading any setting earlier (e.g. on plugins_loaded) would trigger WordPress
+ * 6.7+'s "translation loading triggered too early" notice.
  */
 function ncc_boot() {
 	NCC_Plugin::instance();
 }
-add_action( 'plugins_loaded', 'ncc_boot' );
+add_action( 'init', 'ncc_boot', 0 );

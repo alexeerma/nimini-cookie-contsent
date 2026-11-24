@@ -21,19 +21,23 @@ class NCC_Frontend {
 		if ( ! NCC_Settings::get( 'enabled' ) ) {
 			return;
 		}
-		// Consent Mode default must run before any tag; emit it as early as possible.
-		add_action( 'wp_head', array( $this, 'consent_mode_default' ), 0 );
+		// Consent Mode must be set before any Google tag runs. Negative priority so
+		// it prints ahead of tags other plugins add to wp_head (GTM, Site Kit, ...).
+		add_action( 'wp_head', array( $this, 'consent_mode_default' ), -1000 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue' ) );
 		add_action( 'wp_footer', array( $this, 'render_banner' ) );
 	}
 
 	/**
-	 * Emit Google Consent Mode v2 defaults (all denied until the user chooses).
+	 * Emit Google Consent Mode v2 defaults (all denied until the visitor chooses),
+	 * then immediately apply a returning visitor's stored choice so tags that load
+	 * later in <head> already see the right state on every page view.
 	 */
 	public function consent_mode_default() {
 		if ( ! NCC_Settings::get( 'google_consent_mode' ) ) {
 			return;
 		}
+		$version = (int) NCC_Settings::get( 'consent_version' );
 		?>
 <script id="ncc-consent-mode-default">
 window.dataLayer = window.dataLayer || [];
@@ -48,6 +52,25 @@ gtag('consent','default',{
 	security_storage:'granted',
 	wait_for_update:500
 });
+gtag('set','ads_data_redaction',true);
+(function(){
+	try {
+		var m = document.cookie.match(/(?:^|; )ncc_consent=([^;]*)/);
+		if (!m) { return; }
+		var c = JSON.parse(decodeURIComponent(m[1]));
+		if (!c || parseInt(c.v, 10) !== <?php echo (int) $version; ?>) { return; }
+		var k = c.categories || {};
+		gtag('consent','update',{
+			ad_storage: k.marketing ? 'granted' : 'denied',
+			ad_user_data: k.marketing ? 'granted' : 'denied',
+			ad_personalization: k.marketing ? 'granted' : 'denied',
+			analytics_storage: k.analytics ? 'granted' : 'denied',
+			functionality_storage: k.functional ? 'granted' : 'denied',
+			personalization_storage: k.functional ? 'granted' : 'denied',
+			security_storage: 'granted'
+		});
+	} catch (e) {}
+})();
 </script>
 		<?php
 	}

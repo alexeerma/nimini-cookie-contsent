@@ -37,7 +37,14 @@ final class NCC_Plugin {
 	 * Wire hooks.
 	 */
 	private function __construct() {
-		add_action( 'init', array( $this, 'load_textdomain' ) );
+		// Constructed on `init`, so translations can be loaded right away.
+		$this->load_textdomain();
+
+		// WP Consent API: declare opt-in consent so plugins that read it (Site Kit,
+		// WooCommerce, etc.) wait for the visitor's choice. The banner script
+		// reports each choice through wp_set_consent().
+		add_filter( 'wp_consent_api_registered_' . NCC_BASENAME, '__return_true' );
+		add_filter( 'wp_get_consent_type', array( $this, 'consent_type' ) );
 
 		( new NCC_Rest() )->register();
 		( new NCC_Frontend() )->register();
@@ -48,6 +55,15 @@ final class NCC_Plugin {
 			// doesn't fire on update), gated by a stored version so it's cheap.
 			add_action( 'admin_init', array( 'NCC_Consent_Log', 'maybe_upgrade' ) );
 		}
+	}
+
+	/**
+	 * Consent type reported to the WP Consent API.
+	 *
+	 * @return string
+	 */
+	public function consent_type() {
+		return 'optin';
 	}
 
 	/**

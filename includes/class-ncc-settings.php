@@ -82,7 +82,7 @@ class NCC_Settings {
 			'consent_version'         => 1,
 			'reject_on_close'         => 1,          // Treat dismissing as reject (never as accept).
 			'google_consent_mode'     => 1,
-			'log_consent'             => 0,          // Server-side proof-of-consent (opt-in).
+			'log_consent'             => 1,          // Server-side proof-of-consent records.
 
 			// Content.
 			'title'                   => __( 'We value your privacy', 'nimini-cookie-consent' ),
