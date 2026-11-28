@@ -84,6 +84,12 @@ class NCC_Settings {
 			'google_consent_mode'     => 1,
 			'log_consent'             => 1,          // Server-side proof-of-consent records.
 
+			// Analytics integrations (loaded by the plugin, consent-aware).
+			'ga_id'                   => '',         // GA4 Measurement ID, e.g. G-XXXXXXXXXX.
+			'clarity_id'              => '',         // Microsoft Clarity project ID.
+			'analytics_load_mode'     => 'strict',   // strict = load after consent | consent_mode = load always, cookieless until consent.
+			'clean_cookies_on_reject' => 1,          // Delete known analytics/ads cookies when consent is refused or withdrawn.
+
 			// Content.
 			'title'                   => __( 'We value your privacy', 'nimini-cookie-consent' ),
 			'message'                 => __( 'We use cookies to enhance your browsing experience, serve personalised content and analyse our traffic. By clicking "Accept all" you consent to our use of cookies.', 'nimini-cookie-consent' ),
@@ -169,6 +175,7 @@ class NCC_Settings {
 			'google_consent_mode',
 			'log_consent',
 			'auto_colors',
+			'clean_cookies_on_reject',
 			'cat_functional_enabled',
 			'cat_analytics_enabled',
 			'cat_marketing_enabled',
@@ -245,6 +252,14 @@ class NCC_Settings {
 		$clean['revisit_position'] = self::enum( $raw, 'revisit_position', array( 'left', 'right' ), $defaults['revisit_position'] );
 		$clean['theme']    = self::enum( $raw, 'theme', array( 'light', 'dark' ), $defaults['theme'] );
 		$clean['lang_mode'] = self::enum( $raw, 'lang_mode', array( 'manual', 'auto' ), $defaults['lang_mode'] );
+		$clean['analytics_load_mode'] = self::enum( $raw, 'analytics_load_mode', array( 'strict', 'consent_mode' ), $defaults['analytics_load_mode'] );
+
+		// Tracking IDs are printed into <script>, so only strict formats are kept.
+		$ga_id          = isset( $raw['ga_id'] ) ? strtoupper( trim( sanitize_text_field( wp_unslash( $raw['ga_id'] ) ) ) ) : '';
+		$clean['ga_id'] = preg_match( '/^G-[A-Z0-9]{4,20}$/', $ga_id ) ? $ga_id : '';
+
+		$clarity_id          = isset( $raw['clarity_id'] ) ? strtolower( trim( sanitize_text_field( wp_unslash( $raw['clarity_id'] ) ) ) ) : '';
+		$clean['clarity_id'] = preg_match( '/^[a-z0-9]{6,20}$/', $clarity_id ) ? $clarity_id : '';
 
 		// Integers.
 		$clean['consent_expiry_days'] = isset( $raw['consent_expiry_days'] )

@@ -225,10 +225,78 @@
 		}
 	}
 
+	/**
+	 * Microsoft Clarity Consent API v2. Works for the Clarity tag this plugin
+	 * prints and for one installed some other way. Clarity's snippet keeps an
+	 * existing window.clarity queue, so calls made before it loads are kept.
+	 */
+	function syncClarity( consent ) {
+		var c = consent ? consent.categories || {} : {};
+		if ( typeof window.clarity !== 'function' ) {
+			if ( ! cfg.clarity ) {
+				return;
+			}
+			window.clarity = function () {
+				( window.clarity.q = window.clarity.q || [] ).push( arguments );
+			};
+		}
+		window.clarity( 'consentv2', {
+			ad_Storage: c.marketing ? 'granted' : 'denied',
+			analytics_Storage: c.analytics ? 'granted' : 'denied'
+		} );
+	}
+
+	/**
+	 * Known first-party cookies set by analytics / ads tags. Deleted when that
+	 * category is refused or withdrawn, so withdrawal takes effect immediately.
+	 */
+	var TRACKING_COOKIES = {
+		analytics: [ /^_ga$/, /^_ga_/, /^_gid$/, /^_gat/, /^_clck$/, /^_clsk$/ ],
+		marketing: [ /^_gcl_/, /^_fbp$/, /^_fbc$/, /^_uetsid$/, /^_uetvid$/, /^_ttp$/ ]
+	};
+
+	function deleteCookie( name ) {
+		var parts = location.hostname.split( '.' );
+		var past = '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+		document.cookie = name + past;
+		// Tags usually set cookies on the parent domain (".example.ee"); try each level.
+		for ( var i = 0; i < parts.length - 1; i++ ) {
+			var domain = parts.slice( i ).join( '.' );
+			document.cookie = name + past + '; domain=' + domain;
+			document.cookie = name + past + '; domain=.' + domain;
+		}
+	}
+
+	function cleanTrackingCookies( consent ) {
+		if ( ! cfg.cleanCookies ) {
+			return;
+		}
+		var c = consent.categories || {};
+		var names = document.cookie ? document.cookie.split( '; ' ).map( function ( pair ) {
+			return pair.split( '=' )[ 0 ];
+		} ) : [];
+		Object.keys( TRACKING_COOKIES ).forEach( function ( cat ) {
+			if ( c[ cat ] ) {
+				return;
+			}
+			names.forEach( function ( name ) {
+				var hit = TRACKING_COOKIES[ cat ].some( function ( re ) {
+					return re.test( name );
+				} );
+				if ( hit ) {
+					deleteCookie( name );
+				}
+			} );
+		} );
+	}
+
 	function applyConsent( consent ) {
-		unblockScripts( grantedCategories( consent ) );
+		// Signals first, so tags released below already see the visitor's choice.
 		updateConsentMode( consent );
+		syncClarity( consent );
 		syncWpConsentApi( consent );
+		cleanTrackingCookies( consent );
+		unblockScripts( grantedCategories( consent ) );
 		pushDataLayerEvent( consent );
 		emitEvent( consent );
 	}
@@ -403,6 +471,8 @@
 			applyConsent( consent );
 			hideBanner();
 		} else {
+			// No choice yet: tell an externally installed Clarity explicitly.
+			syncClarity( null );
 			showBanner();
 		}
 	}

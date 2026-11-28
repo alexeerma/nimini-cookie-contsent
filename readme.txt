@@ -4,7 +4,7 @@ Tags: cookie, consent, gdpr, ccpa, cookie banner, consent mode, privacy
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.6.0
+Stable tag: 1.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -35,7 +35,22 @@ Valid categories: `functional`, `analytics`, `marketing`.
 
 Developers can listen for the `ncc:consent` DOM event to react to consent changes.
 
+== Google Analytics and Microsoft Clarity ==
+
+Enter a GA4 Measurement ID and/or a Clarity project ID under Settings > Analytics and the plugin loads them itself:
+
+* Strict (default): the tags load only after the visitor allows Analytics.
+* Consent Mode: the tags load immediately but run cookieless until consent (Google Consent Mode v2, Clarity Consent API v2).
+
+If GA or Clarity is added some other way (Site Kit, GTM, a theme), leave the IDs empty: the plugin still sends Google Consent Mode and Clarity consentv2 signals. When consent is refused or withdrawn, known analytics/ads cookies (_ga, _gid, _clck, _clsk, _gcl_*, _fbp, ...) are deleted.
+
 == Changelog ==
+
+= 1.7.0 =
+* Google Analytics 4 and Microsoft Clarity: optional built-in tags (Strict or Consent Mode loading).
+* Clarity Consent API v2 signals on every page and on every change, also for Clarity installed by other plugins.
+* Refusing or withdrawing consent deletes known analytics/ads cookies, including ones set on the parent domain.
+* Consent signals are now sent before blocked tags are released, so GA's first hit already carries the visitor's choice.
 
 = 1.6.0 =
 * Fixed the WordPress 6.7+ notice "Translation loading for the nimini-cookie-consent domain was triggered too early": the plugin now boots on init.

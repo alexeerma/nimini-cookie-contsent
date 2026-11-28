@@ -24,6 +24,7 @@ class NCC_Frontend {
 		// Consent Mode must be set before any Google tag runs. Negative priority so
 		// it prints ahead of tags other plugins add to wp_head (GTM, Site Kit, ...).
 		add_action( 'wp_head', array( $this, 'consent_mode_default' ), -1000 );
+		add_action( 'wp_head', array( $this, 'analytics_tags' ), -999 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue' ) );
 		add_action( 'wp_footer', array( $this, 'render_banner' ) );
 	}
@@ -31,48 +32,101 @@ class NCC_Frontend {
 	/**
 	 * Emit Google Consent Mode v2 defaults (all denied until the visitor chooses),
 	 * then immediately apply a returning visitor's stored choice so tags that load
-	 * later in <head> already see the right state on every page view.
+	 * later in <head> already see the right state on every page view. When a
+	 * Clarity project is configured, the same stored choice is queued for Clarity
+	 * (Consent API v2) before its script loads.
 	 */
 	public function consent_mode_default() {
-		if ( ! NCC_Settings::get( 'google_consent_mode' ) ) {
+		$gcm     = NCC_Settings::get( 'google_consent_mode' ) || '' !== NCC_Settings::get( 'ga_id' );
+		$clarity = '' !== NCC_Settings::get( 'clarity_id' );
+		if ( ! $gcm && ! $clarity ) {
 			return;
 		}
 		$version = (int) NCC_Settings::get( 'consent_version' );
 		?>
 <script id="ncc-consent-mode-default">
-window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('consent','default',{
-	ad_storage:'denied',
-	ad_user_data:'denied',
-	ad_personalization:'denied',
-	analytics_storage:'denied',
-	functionality_storage:'denied',
-	personalization_storage:'denied',
-	security_storage:'granted',
-	wait_for_update:500
-});
-gtag('set','ads_data_redaction',true);
 (function(){
+	var gcm = <?php echo $gcm ? 'true' : 'false'; ?>, clarity = <?php echo $clarity ? 'true' : 'false'; ?>;
+	var k = null;
 	try {
 		var m = document.cookie.match(/(?:^|; )ncc_consent=([^;]*)/);
-		if (!m) { return; }
-		var c = JSON.parse(decodeURIComponent(m[1]));
-		if (!c || parseInt(c.v, 10) !== <?php echo (int) $version; ?>) { return; }
-		var k = c.categories || {};
-		gtag('consent','update',{
-			ad_storage: k.marketing ? 'granted' : 'denied',
-			ad_user_data: k.marketing ? 'granted' : 'denied',
-			ad_personalization: k.marketing ? 'granted' : 'denied',
-			analytics_storage: k.analytics ? 'granted' : 'denied',
-			functionality_storage: k.functional ? 'granted' : 'denied',
-			personalization_storage: k.functional ? 'granted' : 'denied',
-			security_storage: 'granted'
-		});
+		var c = m ? JSON.parse(decodeURIComponent(m[1])) : null;
+		if (c && parseInt(c.v, 10) === <?php echo (int) $version; ?>) { k = c.categories || {}; }
 	} catch (e) {}
+	var g = function (on) { return on ? 'granted' : 'denied'; };
+	if (gcm) {
+		window.dataLayer = window.dataLayer || [];
+		window.gtag = window.gtag || function(){ window.dataLayer.push(arguments); };
+		gtag('consent','default',{
+			ad_storage:'denied',
+			ad_user_data:'denied',
+			ad_personalization:'denied',
+			analytics_storage:'denied',
+			functionality_storage:'denied',
+			personalization_storage:'denied',
+			security_storage:'granted',
+			wait_for_update:500
+		});
+		gtag('set','ads_data_redaction',true);
+		if (k) {
+			gtag('consent','update',{
+				ad_storage: g(k.marketing),
+				ad_user_data: g(k.marketing),
+				ad_personalization: g(k.marketing),
+				analytics_storage: g(k.analytics),
+				functionality_storage: g(k.functional),
+				personalization_storage: g(k.functional),
+				security_storage: 'granted'
+			});
+		}
+	}
+	if (clarity) {
+		window.clarity = window.clarity || function(){ (window.clarity.q = window.clarity.q || []).push(arguments); };
+		window.clarity('consentv2', { ad_Storage: g(k && k.marketing), analytics_Storage: g(k && k.analytics) });
+	}
 })();
 </script>
 		<?php
+	}
+
+	/**
+	 * Print the GA4 and Microsoft Clarity tags when their IDs are configured.
+	 * "strict" mode prints them inert (type="text/plain", released by the banner
+	 * script after Analytics consent); "consent_mode" loads them right away and
+	 * relies on the consent signals above, so they run cookieless until consent.
+	 */
+	public function analytics_tags() {
+		$ga_id      = (string) NCC_Settings::get( 'ga_id' );
+		$clarity_id = (string) NCC_Settings::get( 'clarity_id' );
+		if ( '' === $ga_id && '' === $clarity_id ) {
+			return;
+		}
+
+		// IDs are format-validated on save; escape again on output regardless.
+		$hold = 'strict' === NCC_Settings::get( 'analytics_load_mode' )
+			? ' type="text/plain" data-ncc-category="analytics"'
+			: '';
+
+		if ( '' !== $ga_id ) {
+			printf(
+				'<script async src="%1$s"%2$s></script>' . "\n",
+				esc_url( 'https://www.googletagmanager.com/gtag/js?id=' . rawurlencode( $ga_id ) ),
+				$hold // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed literal.
+			);
+			printf(
+				'<script%1$s>window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){dataLayer.push(arguments);};gtag(\'js\',new Date());gtag(\'config\',%2$s);</script>' . "\n",
+				$hold, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed literal.
+				wp_json_encode( $ga_id )
+			);
+		}
+
+		if ( '' !== $clarity_id ) {
+			printf(
+				'<script%1$s>(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script",%2$s);</script>' . "\n",
+				$hold, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed literal.
+				wp_json_encode( $clarity_id )
+			);
+		}
 	}
 
 	/**
@@ -105,7 +159,9 @@ gtag('set','ads_data_redaction',true);
 				'version'      => (int) NCC_Settings::get( 'consent_version' ),
 				'expiryDays'   => (int) NCC_Settings::get( 'consent_expiry_days' ),
 				'rejectOnClose'=> (bool) NCC_Settings::get( 'reject_on_close' ),
-				'consentMode'  => (bool) NCC_Settings::get( 'google_consent_mode' ),
+				'consentMode'  => (bool) NCC_Settings::get( 'google_consent_mode' ) || '' !== NCC_Settings::get( 'ga_id' ),
+				'clarity'      => '' !== NCC_Settings::get( 'clarity_id' ),
+				'cleanCookies' => (bool) NCC_Settings::get( 'clean_cookies_on_reject' ),
 				'cookieName'   => 'ncc_consent',
 				'categories'   => $this->active_categories(),
 				'log'          => $log_enabled,

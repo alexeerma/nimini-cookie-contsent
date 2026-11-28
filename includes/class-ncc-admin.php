@@ -375,6 +375,25 @@ class NCC_Admin {
 					?>
 				</table>
 
+				<h2 class="title"><?php esc_html_e( 'Analytics', 'nimini-cookie-consent' ); ?></h2>
+				<p class="description"><?php esc_html_e( 'Let the plugin load Google Analytics 4 and Microsoft Clarity so they always respect the visitor\'s choice. Leave an ID empty if that tool is added some other way (Site Kit, GTM, a theme): consent signals are still sent to it.', 'nimini-cookie-consent' ); ?></p>
+				<table class="form-table" role="presentation">
+					<?php
+					$this->text_row( 'ga_id', __( 'GA4 Measurement ID (G-XXXXXXXXXX)', 'nimini-cookie-consent' ), $s['ga_id'] );
+					$this->text_row( 'clarity_id', __( 'Microsoft Clarity project ID', 'nimini-cookie-consent' ), $s['clarity_id'] );
+					$this->select_row(
+						'analytics_load_mode',
+						__( 'Loading', 'nimini-cookie-consent' ),
+						array(
+							'strict'       => __( 'Strict — load only after Analytics consent (recommended)', 'nimini-cookie-consent' ),
+							'consent_mode' => __( 'Consent Mode — load immediately, cookieless until consent', 'nimini-cookie-consent' ),
+						),
+						$s['analytics_load_mode']
+					);
+					$this->checkbox_row( 'clean_cookies_on_reject', __( 'Delete analytics / ads cookies when consent is refused or withdrawn', 'nimini-cookie-consent' ), $s['clean_cookies_on_reject'] );
+					?>
+				</table>
+
 				<h2 class="title"><?php esc_html_e( 'Appearance', 'nimini-cookie-consent' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<?php
